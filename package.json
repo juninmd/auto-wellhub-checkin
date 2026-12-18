@@ -9,7 +9,9 @@
     "build": "npm --prefix gym-checkin-system/backend run build",
     "test": "npm --prefix gym-checkin-system/backend test",
     "start": "npm --prefix gym-checkin-system/backend run start:prod",
-    "dev": "npm --prefix gym-checkin-system/backend run start:dev"
+    "dev": "npm --prefix gym-checkin-system/backend run start:dev",
+    "lint": "npm --prefix gym-checkin-system/backend run lint",
+    "lint:fix": "npm --prefix gym-checkin-system/backend run lint:fix"
   },
   "license": "MIT"
 }

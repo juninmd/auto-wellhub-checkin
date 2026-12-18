@@ -24,8 +24,8 @@ export class StudentService {
   }
 
   async isCheckinAllowedAtCurrentTime(
-    userId: string,
-    planId: string,
+    _userId: string,
+    _planId: string,
   ): Promise<boolean> {
     return true;
   }

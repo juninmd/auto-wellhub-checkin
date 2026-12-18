@@ -12,8 +12,9 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "jest"
+    "lint": "eslint \"src/**/*.ts\"",
+    "test": "jest",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
@@ -35,9 +36,12 @@
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
     "jest": "^30.5.2",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
   },
   "main": "dist/main.js",
   "keywords": [],
