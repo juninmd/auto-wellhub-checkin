@@ -45,19 +45,31 @@ cd auto-wellhub-checkin
 npm install
 
 # Configure variáveis de ambiente
-cp .env.example .env
-# Edite .env com suas credenciais
+cp gym-checkin-system/backend/.env.example gym-checkin-system/backend/.env
+# Edite o .env com WELLHUB_API_TOKEN e WELLHUB_GYM_ID
 
-# Execute em modo de desenvolvimento
+# Execute em modo de desenvolvimento (http://localhost:3000)
 npm run dev
+
+# Validação
+npm test
+npm run lint
+npm run build
 ```
 
 ## Estrutura do Projeto
 
-- `src/config/` - Configurações
-- `src/services/` - Lógica de integração com API
-- `src/types/` - Definições TypeScript
-- `src/index.ts` - Ponto de entrada
+Backend NestJS em `gym-checkin-system/backend/`:
+
+- `src/main.ts` - Bootstrap, `ValidationPipe` global e porta (`PORT`)
+- `src/config/` - Leitura/validação de `PORT`
+- `src/checkin/` - `POST /checkin`, DTO, orquestração e interface de histórico
+- `src/students/` - `POST /students`, DTOs e serviço de cadastro/status
+- `src/infrastructure/wellhub/` - Config, contrato e cliente da Access Control API
+- `src/infrastructure/grpc/` - Cliente gRPC de biometria e contrato
+- `src/infrastructure/logger/` - Contrato de logger e adaptador do Nest `Logger`
+- `src/hardware/` - Serviço (stub) de abertura da catraca
+- `proto/biometrics.proto` - Contrato `BiometricService`
 
 ## Licença
 
