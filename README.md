@@ -33,7 +33,7 @@ O comportamento de falha é a parte mais importante do serviço:
 | Fora do horário permitido | `403 Forbidden` — acesso negado, check-in logado como `FAILED` |
 | Wellhub responde `2xx` | Aprovado, segue para a catraca |
 | Wellhub responde outro `4xx` (ex.: `400`, `404`, `422`) | Negado (`403`): não há check-in ativo |
-| Wellhub responde `401`, `403` ou `5xx` | Erro tratado como indisponibilidade, não como “aluno sem check-in”: a requisição termina em `500` e a catraca não abre |
+| Wellhub responde `401`, `403`, `429` ou `5xx` | Erro tratado como indisponibilidade, não como “aluno sem check-in”: a requisição termina em `500` e a catraca não abre |
 | Timeout, DNS ou rede fora | Mesmo caminho: `500`, catraca fechada |
 | `gympassId` fora do padrão de 13 dígitos | Negado localmente, **sem** chamar a API |
 | Catraca não confirma a abertura | `500` — “Falha de comunicação com a catraca” |
@@ -114,6 +114,7 @@ Copie `gym-checkin-system/backend/.env.example` para `gym-checkin-system/backend
 | `WELLHUB_GYM_ID` | Sim | — | Gym ID enviado no header `X-Gym-Id` |
 | `WELLHUB_BASE_URL` | Não | `https://apitesting.partners.gympass.com/access/v1` | Sandbox; produção: `https://api.partners.gympass.com/access/v1` |
 | `WELLHUB_TIMEOUT_MS` | Não | `5000` | Timeout da chamada ao Wellhub, em milissegundos |
+| `PORT` | Não | `3000` | Porta HTTP do backend (inteiro entre 1 e 65535) |
 
 `loadWellhubConfig()` valida token e Gym ID na inicialização e derruba o processo se faltarem. `WELLHUB_TIMEOUT_MS` precisa ser um número positivo; a URL perde a barra final.
 
@@ -140,9 +141,11 @@ Scripts da raiz (todos delegam para `gym-checkin-system/backend`):
 | `npm run build` | `nest build` |
 | `npm start` | `node dist/main` |
 | `npm test` | Jest |
+| `npm run lint` | ESLint no backend (somente checagem) |
+| `npm run lint:fix` | ESLint com `--fix` |
 | `npm run install:backend` | Instala só o backend |
 
-No backend, além desses, existem `npm run lint` (ESLint com `--fix`), `npm run format` (Prettier) e `npm run start:debug`.
+No backend, além desses, existem `npm run lint` (ESLint, sem autofix), `npm run lint:fix` (ESLint com `--fix`), `npm run format` (Prettier) e `npm run start:debug`.
 
 ## Como funciona
 
@@ -166,7 +169,7 @@ sequenceDiagram
 | Caminho | Papel |
 |---|---|
 | `src/main.ts` | Bootstrap Nest, `ValidationPipe`, porta (`PORT`, padrão 3000) |
-| `src/app.module.ts` | `ConfigModule` global, logger no-op, módulos de check-in e alunos |
+| `src/app.module.ts` | `ConfigModule` global e módulos de check-in e alunos |
 | `src/checkin/` | Controller `POST /checkin`, DTO, serviço de orquestração e interface de repositório |
 | `src/students/` | Controller `POST /students`, DTOs e serviço de cadastro/status |
 | `src/infrastructure/wellhub/` | Config validada, contrato e cliente HTTP da Access Control API |
@@ -182,7 +185,7 @@ O cliente do Wellhub monta a URL como `{baseUrl}/validate`, envia `Authorization
 
 - **O token não vaza.** O teste do cliente verifica que a mensagem de erro de rede não contém o token; o cliente não loga headers nem corpo.
 - **Biometria por representação.** O DTO documenta que a foto bruta não é armazenada — só o hash/embedding. Hoje, porém, o `biometricHash` recebido em `/students` **não é persistido em lugar algum**; o cadastro é em memória.
-- **Nenhum segredo no repositório.** O `.env.example` vem vazio; o token real fica no `.env`, que é git-ignored.
+- **Nenhum segredo no repositório.** Os campos de segredo do `.env.example` (`WELLHUB_API_TOKEN`, `WELLHUB_GYM_ID`) vêm vazios; só os defaults não sensíveis (URL do sandbox, timeout e porta) estão preenchidos. O token real fica no `.env`, que é git-ignored.
 - **Fail-closed, por construção.** Erros de credencial/rede do Wellhub lançam exceção antes de qualquer chamada à catraca.
 - **Superfície aberta.** `POST /checkin` e `POST /students` não exigem autenticação. Não exponha o serviço fora da rede do totem sem colocar autenticação na frente.
 
@@ -197,7 +200,9 @@ npm run lint
 npm run build
 ```
 
-As specs cobrem o caminho feliz, biometria inválida, plano inativo, horário bloqueado, falha da catraca, erro inesperado, aluno sem `gympassId`, aprovação e negação do Wellhub, indisponibilidade da API e validação do `gympassId`. O `jest.config.js` usa `ts-jest`, ambiente `node` e coleta cobertura de `src/**/*.ts` (excluindo `main.ts`, módulos, DTOs e interfaces).
+As specs cobrem o caminho feliz, biometria inválida, plano inativo, horário bloqueado, falha da catraca, erro inesperado, aluno sem `gympassId`, aprovação e negação do Wellhub, indisponibilidade da API (incluindo `429`) e validação do `gympassId`. O `jest.config.js` usa `ts-jest`, ambiente `node` e coleta cobertura de `src/**/*.ts` (excluindo `main.ts`, módulos, DTOs, interfaces e contratos).
+
+O lint usa ESLint 10 com `typescript-eslint` em `eslint.config.mjs`; `npm run lint` apenas reporta erros e `npm run lint:fix` aplica correções.
 
 Workflows:
 
@@ -207,7 +212,6 @@ Workflows:
 | `sast.yml` | Semgrep pelo workflow compartilhado, com `fail-semgrep: false` (relatório no primeiro ciclo) |
 | `security.yml` | Scan de segurança pelo workflow compartilhado, em pushes |
 | `release-drafter.yml` | Notas de release |
-| `dependabot-auto-merge.yml` | Auto-merge de PRs do Dependabot quando todos os checks passam |
 
 ## Imagens
 
@@ -234,8 +238,7 @@ Estas são as limitações declaradas em [`LIMITATIONS.md`](LIMITATIONS.md), con
 - **Tudo em memória.** `StudentService` guarda apenas `gympassId` num `Map`; o status do aluno é sempre `{ isActive: true, planId: "plan-1" }`, e `isCheckinAllowedAtCurrentTime()` retorna `true` sempre. O repositório de check-in é um objeto que devolve `{ id: "log-1", ...log }` sem gravar nada. Reiniciar o processo perde cadastros e histórico.
 - **Catraca é stub.** `HardwareService.openTurnstile()` retorna `true` sem falar com hardware. Não há GPIO, serial, TCP/UDP nem integração com fabricante.
 - **Serviço de biometria não existe neste repositório.** Só o contrato gRPC e o cliente. Sem algo escutando em `localhost:50051`, todo check-in falha em `401`.
-- **Logger no-op.** Os providers de `LoggerService` descartam as mensagens; nada vai para stdout.
-- **Wellhub não homologado no sandbox.** O schema de resposta, os códigos de erro finos e webhooks não foram confirmados contra a API real; a regra atual é a do cliente: 2xx aprovado, 401/403/5xx/rede erro, demais 4xx negado.
+- **Wellhub não homologado no sandbox.** O schema de resposta, os códigos de erro finos e webhooks não foram confirmados contra a API real; a regra atual é a do cliente: 2xx aprovado, 401/403/429/5xx/rede erro, demais 4xx negado.
 - **Sem persistência de `gympassId`.** O ID existe só enquanto o processo vive.
 - **Falha de rede do Wellhub não gera log de `FAILED`.** A exceção sobe direto para o `500`; o `logFailedCheckin` cobre apenas negações de negócio.
 - **Sem Dockerfile, Compose, migrations ou CI de integração.** O repositório entrega o backend e os workflows de qualidade, não um ambiente empacotado.
