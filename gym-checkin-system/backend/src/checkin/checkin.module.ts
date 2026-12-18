@@ -4,7 +4,6 @@ import { join } from "path";
 import { CheckinController } from "./controllers/checkin.controller";
 import { ProcessCheckinService } from "./services/process-checkin.service";
 import { ICheckinRepository } from "./interfaces/checkin-repository.interface";
-import { IHardwareService } from "../infrastructure/hardware/hardware.interface";
 import { NestLoggerService } from "../infrastructure/logger/nest-logger.service";
 import { StudentsModule } from "../students/students.module";
 import { HardwareModule } from "../hardware/hardware.module";
