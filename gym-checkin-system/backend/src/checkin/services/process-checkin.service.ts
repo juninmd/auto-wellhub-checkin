@@ -95,7 +95,9 @@ export class ProcessCheckinService {
     let approved: boolean;
     try {
       ({ approved } = await this.wellhubService.validate(gympassId));
-    } catch {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Falha ao validar check-in Wellhub: ${userId}`, reason, 'ProcessCheckinService');
       await this.logFailedCheckin(userId, 'Wellhub indisponível');
       throw new ServiceUnavailableException('Serviço Wellhub indisponível. Tente novamente.');
     }
