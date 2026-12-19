@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProcessCheckinService } from './process-checkin.service';
-import { UnauthorizedException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
+import { UnauthorizedException, ForbiddenException, InternalServerErrorException, ServiceUnavailableException } from '@nestjs/common';
 import { IHardwareService } from '../../infrastructure/hardware/hardware.interface';
 import { ICheckinRepository } from '../interfaces/checkin-repository.interface';
 import { CheckinRequestDto } from '../dto/checkin.dto';
@@ -98,7 +98,7 @@ describe('ProcessCheckinService', () => {
     const dto: CheckinRequestDto = { biometricData: 'data', type: 'FACE' };
     await expect(service.execute(dto)).rejects.toThrow('Falha de comunicação com a catraca.');
     expect(mockCheckinRepository.logCheckin).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'FAILED', reason: 'Falha de comunicação com a catraca' }),
+      expect.objectContaining({ status: 'FAILED', reason: 'Falha na catraca' }),
     );
   });
 
@@ -172,8 +172,14 @@ describe('ProcessCheckinService', () => {
       mockStudentService.getStudentStatus.mockResolvedValueOnce(wellhubStudent);
       mockWellhubService.validate.mockRejectedValueOnce(new Error('Wellhub Access Control API respondeu 503'));
 
-      await expect(service.execute(dto)).rejects.toThrow(InternalServerErrorException);
+      const result = service.execute(dto);
+      await expect(result).rejects.toThrow(ServiceUnavailableException);
+      await expect(result).rejects.toThrow('Serviço Wellhub indisponível. Tente novamente.');
+      expect(mockWellhubService.validate).toHaveBeenCalledWith('1234567890123');
       expect(mockHardwareService.openTurnstile).not.toHaveBeenCalled();
+      expect(mockCheckinRepository.logCheckin).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'FAILED', reason: 'Wellhub indisponível' }),
+      );
     });
   });
 });

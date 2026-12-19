@@ -1,6 +1,6 @@
 // src/checkin/services/process-checkin.service.ts
 
-import { Injectable, Inject, UnauthorizedException, ForbiddenException, InternalServerErrorException, HttpException } from '@nestjs/common';
+import { Injectable, Inject, UnauthorizedException, ForbiddenException, InternalServerErrorException, ServiceUnavailableException, HttpException } from '@nestjs/common';
 import { BiometricsGrpcService } from '../../infrastructure/grpc/biometrics.contract';
 import { CheckinRequestDto } from '../dto/checkin.dto';
 import { ICheckinRepository } from '../interfaces/checkin-repository.interface';
@@ -63,7 +63,7 @@ export class ProcessCheckinService {
       // 4. Liberação Física
       const isTurnstileOpened = await this.hardwareService.openTurnstile();
       if (!isTurnstileOpened) {
-        await this.logFailedCheckin(userId, 'Falha de comunicação com a catraca');
+        await this.logFailedCheckin(userId, 'Falha na catraca');
         throw new InternalServerErrorException('Falha de comunicação com a catraca.');
       }
 
@@ -92,7 +92,13 @@ export class ProcessCheckinService {
   }
 
   private async assertWellhubCheckin(userId: string, gympassId: string): Promise<void> {
-    const { approved } = await this.wellhubService.validate(gympassId);
+    let approved: boolean;
+    try {
+      ({ approved } = await this.wellhubService.validate(gympassId));
+    } catch {
+      await this.logFailedCheckin(userId, 'Wellhub indisponível');
+      throw new ServiceUnavailableException('Serviço Wellhub indisponível. Tente novamente.');
+    }
     if (!approved) {
       await this.logFailedCheckin(userId, 'Check-in Wellhub não encontrado ou expirado');
       throw new ForbiddenException('Acesso Negado: faça o check-in no app Wellhub.');
